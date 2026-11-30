@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>Crypto Dashboard</title>
+  <style>
+    body { font-family: sans-serif; background: #111; color: #eee; max-width: 600px; margin: 40px auto; }
+    .card { background: #1c1c1c; padding: 16px; margin: 8px 0; border-radius: 8px; font-size: 22px; }
+    .alert { background: #5a1f1f; padding: 10px; margin: 6px 0; border-radius: 6px; }
+    input, select, button { padding: 8px; margin: 4px 2px; }
+  </style>
+</head>
+<body>
+  <h1>Crypto Dashboard</h1>
+  <div id="prices"></div>
+
+  <h3>Новый алерт</h3>
+  <select id="symbol"><option>BTC/USD</option><option>SOL/USD</option></select>
+  <select id="direction"><option value="above">выше</option><option value="below">ниже</option></select>
+  <input id="price" type="number" step="any" placeholder="цена">
+  <button onclick="addAlert()">Добавить</button>
+
+  <h3>Сработавшие алерты</h3>
+  <div id="alerts"></div>
+
+  <script>
+    const proto = location.protocol === "https:" ? "wss" : "ws";
+    const ws = new WebSocket(`${proto}://${location.host}/ws`);
+
+    ws.onmessage = (event) => {
+      const msg = JSON.parse(event.data);
+      if (msg.type === "price") {
+        let el = document.getElementById("p-" + msg.symbol);
+        if (!el) {
+          el = document.createElement("div");
+          el.id = "p-" + msg.symbol;
+          el.className = "card";
+          document.getElementById("prices").appendChild(el);
+        }
+        el.textContent = `${msg.symbol}: $${msg.price.toLocaleString()}`;
+      } else if (msg.type === "alert") {
+        const div = document.createElement("div");
+        div.className = "alert";
+        div.textContent = `${msg.symbol} ${msg.direction === "above" ? "выше" : "ниже"} ${msg.price} (сейчас ${msg.current})`;
+        document.getElementById("alerts").prepend(div);
+      }
+    };
+
+    async function addAlert() {
+      await fetch("/api/alerts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          symbol: document.getElementById("symbol").value,
+          direction: document.getElementById("direction").value,
+          price: parseFloat(document.getElementById("price").value),
+        }),
+      });
+    }
+  </script>
+</body>
+</html>
